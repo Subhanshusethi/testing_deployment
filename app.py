@@ -128,10 +128,12 @@ st.sidebar.header("Settings")
 # RSS feeds list
 feeds = [
     'http://feeds.marketwatch.com/marketwatch/topstories/',
-    'https://feeds.cnbc.com/cnbc/snw/',
-    'https://feeds.reuters.com/news/finance',
-    'https://feeds.bloomberg.com/markets/news.rss',
+    'http://feeds.marketwatch.com/marketwatch/marketpulse/',
     'https://feeds.finance.yahoo.com/rss/2.0/headline',
+    'http://rss.cnn.com/rss/money_latest.rss',
+    'https://feeds.a.dj.com/rss/RSSMarketsMain.xml',  # Wall Street Journal
+    'https://feeds.reuters.com/reuters/businessNews',
+    'https://www.ft.com/rss/home/us',  # Financial Times
 ]
 
 st.sidebar.write(f"Analyzing {len(feeds)} RSS feeds")
@@ -194,7 +196,7 @@ if st.sidebar.button("Analyze Now"):
     st.markdown("---")
 
     # Tabs
-    tab1, tab2, tab3, tab4, tab5 = st.tabs(["Dashboard", "Detailed Analytics", "Articles", "Keywords", "Download"])
+    tab1, tab3, tab4, tab5 = st.tabs(["Dashboard", "Articles", "Keywords", "Download"])
 
     with tab1:
         st.subheader("Executive Dashboard")
@@ -257,55 +259,6 @@ if st.sidebar.button("Analyze Now"):
             fig.update_layout(showlegend=False)
             st.plotly_chart(fig, use_container_width=True)
 
-    with tab2:
-        st.subheader("📊 Detailed Analytics")
-        
-        col1, col2, col3 = st.columns(3)
-        
-        with col1:
-            # Confidence distribution
-            fig = px.histogram(df, x='confidence', nbins=20, 
-                             title="Confidence Distribution",
-                             color_discrete_sequence=['#3498db'])
-            fig.update_xaxes(title_text="Confidence %")
-            st.plotly_chart(fig, use_container_width=True)
-        
-        with col2:
-            # Sentiment breakdown by source
-            sentiment_source = df.groupby(['source', 'sentiment']).size().unstack(fill_value=0)
-            source_names = sentiment_source.index.str.extract(r'https?://([^/]+)')[0]
-            sentiment_source.index = source_names
-            
-            fig = px.bar(sentiment_source, title="Sentiment by Source",
-                        color_discrete_map={'positive': '#2ecc71', 'negative': '#e74c3c', 'neutral': '#95a5a6'},
-                        barmode='group')
-            st.plotly_chart(fig, use_container_width=True)
-        
-        with col3:
-            # Probability distribution (scatter)
-            df_sample = df.sample(min(100, len(df)))
-            fig = px.scatter(df_sample, x='confidence', y='positive_score',
-                           color='sentiment', title="Confidence vs Positive Score",
-                           color_discrete_map={'positive': '#2ecc71', 'negative': '#e74c3c', 'neutral': '#95a5a6'},
-                           hover_data=['title'])
-            st.plotly_chart(fig, use_container_width=True)
-        
-        # Detailed statistics
-        st.markdown("#### Statistical Summary")
-        
-        stats_col1, stats_col2, stats_col3 = st.columns(3)
-        
-        with stats_col1:
-            st.metric("Average Confidence", f"{df['confidence'].mean():.2f}%")
-            st.metric("Max Confidence", f"{df['confidence'].max():.2f}%")
-        
-        with stats_col2:
-            st.metric("Min Confidence", f"{df['confidence'].min():.2f}%")
-            st.metric("Std Deviation", f"{df['confidence'].std():.2f}%")
-        
-        with stats_col3:
-            st.metric("Total Sources", df['source'].nunique())
-            st.metric("Analysis Time", df['timestamp'].iloc[0])
             
     with tab4:
         st.subheader("🔍 Trending Topics")
