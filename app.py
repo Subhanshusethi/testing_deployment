@@ -20,10 +20,24 @@ def get_news_from_feed(url):
         feed = feedparser.parse(url)
         articles = []
         for entry in feed.entries:
+            description = ""
+            if hasattr(entry, 'summary'):
+                description = entry.summary[:200]
+            elif hasattr(entry, 'description'):
+                description = entry.description[:200]
+            
+            pub_date = ""
+            if hasattr(entry, 'published'):
+                pub_date = entry.published
+            elif hasattr(entry, 'updated'):
+                pub_date = entry.updated
+            
             articles.append({
                 'title': entry.title,
                 'link': entry.link,
-                'source': url
+                'source': url,
+                'description': description,
+                'published': pub_date
             })
         return articles
     except:
@@ -40,11 +54,15 @@ def check_sentiment(articles, model, tokenizer):
     with torch.no_grad():
         output = model(**inputs)
 
-    sentiments = torch.argmax(output.logits, dim=1)
+    # Get sentiment scores for confidence
+    logits = output.logits
+    probs = torch.softmax(logits, dim=1)
+    sentiments = torch.argmax(logits, dim=1)
     labels = ['positive', 'negative', 'neutral']
 
     for i, article in enumerate(articles):
         article['sentiment'] = labels[sentiments[i]]
+        article['confidence'] = round(float(probs[i].max().item()) * 100, 1)
 
     return articles
 
@@ -136,6 +154,25 @@ if st.sidebar.button("Analyze Now"):
                         color=sentiment_count.index,
                         color_discrete_map={'positive': '#2ecc71', 'negative': '#e74c3c', 'neutral': '#95a5a6'})
             st.plotly_chart(fig, use_container_width=True)
+        
+        # Source distribution
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            source_counts = df['source'].str.extract(r'https?://([^/]+)')[0].value_counts()
+            fig = px.bar(x=source_counts.values, y=source_counts.index, orientation='h',
+                        title="Articles by Source",
+                        labels={'x': 'Count', 'y': 'Source'})
+            st.plotly_chart(fig, use_container_width=True)
+        
+        with col2:
+            avg_conf = df.groupby('sentiment')['confidence'].mean()
+            fig = px.bar(x=avg_conf.index, y=avg_conf.values,
+                        title="Average Confidence by Sentiment",
+                        color=avg_conf.index,
+                        color_discrete_map={'positive': '#2ecc71', 'negative': '#e74c3c', 'neutral': '#95a5a6'},
+                        labels={'y': 'Confidence %'})
+            st.plotly_chart(fig, use_container_width=True)
 
     with tab2:
         st.write("### Articles")
@@ -145,13 +182,22 @@ if st.sidebar.button("Analyze Now"):
                                          options=['positive', 'negative', 'neutral'],
                                          default=['positive', 'negative', 'neutral'])
 
-        filtered = df[df['sentiment'].isin(sentiment_filter)]
+        filtered = df[df['sentiment'].isin(sentiment_filter)].sort_values('confidence', ascending=False)
 
         for idx, row in filtered.iterrows():
-            emoji = {'positive': '+++', 'negative': '---', 'neutral': '____'}[row['sentiment']]
+            emoji = {'positive': '✅', 'negative': '❌', 'neutral': '⚪'}[row['sentiment']]
             source_name = row['source'].replace('http://', '').replace('https://', '').split('/')[0]
+            
             st.write(f"{emoji} **{row['title'][:100]}**")
-            st.write(f"📰 {source_name} | Sentiment: {row['sentiment']} | [Read →]({row['link']})")
+            
+            col1, col2, col3 = st.columns(3)
+            col1.caption(f"📰 {source_name}")
+            col2.caption(f"Confidence: {row['confidence']}%")
+            col3.caption(f"[Read →]({row['link']})")
+            
+            if row['description']:
+                st.caption(f"_{row['description']}_")
+            
             st.write("")
 
     with tab3:
