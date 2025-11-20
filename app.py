@@ -119,14 +119,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.title("📊 Financial News Sentiment Analysis")
+st.title("Financial News Sentiment Analysis")
 st.markdown("*Real-time market sentiment analysis powered by FinBERT*")
 
 # Sidebar setup
 st.sidebar.header("Settings")
 
 # RSS feeds list
-feeds = [
+RSS_FEEDS = [
     'http://feeds.marketwatch.com/marketwatch/topstories/',
     'http://feeds.marketwatch.com/marketwatch/marketpulse/',
     'https://feeds.finance.yahoo.com/rss/2.0/headline',
@@ -173,7 +173,7 @@ if st.sidebar.button("Analyze Now"):
 
     # Show KPI metrics
     st.markdown("---")
-    st.subheader("📈 Market Sentiment Overview")
+    st.subheader("Market Sentiment Overview")
     
     col1, col2, col3, col4, col5 = st.columns(5)
 
@@ -182,21 +182,21 @@ if st.sidebar.button("Analyze Now"):
     neu = len(df[df['sentiment'] == 'neutral'])
     avg_conf = df['confidence'].mean()
 
-    col1.metric("📰 Total Articles", len(df), delta=None)
-    col2.metric("✅ Positive", pos, delta=f"{(pos/len(df)*100):.1f}%")
-    col3.metric("❌ Negative", neg, delta=f"{(neg/len(df)*100):.1f}%")
-    col4.metric("⚪ Neutral", neu, delta=f"{(neu/len(df)*100):.1f}%")
+    col1.metric("Total Articles", len(df), delta=None)
+    col2.metric("Positive", pos, delta=f"{(pos/len(df)*100):.1f}%")
+    col3.metric("Negative", neg, delta=f"{(neg/len(df)*100):.1f}%")
+    col4.metric("Neutral", neu, delta=f"{(neu/len(df)*100):.1f}%")
     
     # Sentiment Index with color coding
     if sentiment_index > 0:
-        col5.metric("📊 Sentiment Index", f"{sentiment_index:.1f}", delta=f"Bullish", delta_color="inverse")
+        col5.metric("Sentiment Index", f"{sentiment_index:.1f}", delta=f"Bullish", delta_color="inverse")
     else:
-        col5.metric("📊 Sentiment Index", f"{sentiment_index:.1f}", delta=f"Bearish", delta_color="inverse")
+        col5.metric("Sentiment Index", f"{sentiment_index:.1f}", delta=f"Bearish", delta_color="inverse")
 
     st.markdown("---")
 
     # Tabs
-    tab1, tab3, tab4, tab5 = st.tabs(["Dashboard", "Articles", "Keywords", "Download"])
+    tab1, tab2, tab3, tab4 = st.tabs(["Dashboard", "Articles", "Keywords", "Download"])
 
     with tab1:
         st.subheader("Executive Dashboard")
@@ -243,7 +243,7 @@ if st.sidebar.button("Analyze Now"):
         with col1:
             source_counts = df['source'].str.extract(r'https?://([^/]+)')[0].value_counts()
             fig = px.bar(x=source_counts.values, y=source_counts.index, orientation='h',
-                        title="📰 Articles by Source",
+                        title="Articles by Source",
                         labels={'x': 'Count', 'y': 'Source'},
                         color=source_counts.values,
                         color_continuous_scale='Viridis')
@@ -259,9 +259,34 @@ if st.sidebar.button("Analyze Now"):
             fig.update_layout(showlegend=False)
             st.plotly_chart(fig, use_container_width=True)
 
+    with tab2:
+        st.write("### Articles")
+
+        # Filter by sentiment
+        sentiment_filter = st.multiselect("Filter by sentiment",
+                                         options=['positive', 'negative', 'neutral'],
+                                         default=['positive', 'negative', 'neutral'])
+
+        filtered = df[df['sentiment'].isin(sentiment_filter)].sort_values('confidence', ascending=False)
+
+        for idx, row in filtered.iterrows():
+            source_name = row['source'].replace('http://', '').replace('https://', '').split('/')[0]
+            sentiment_color = {'positive': '▲', 'negative': '▼', 'neutral': '–'}[row['sentiment']]
             
-    with tab4:
-        st.subheader("🔍 Trending Topics")
+            st.write(f"{sentiment_color} **{row['title'][:100]}**")
+            
+            col1, col2, col3 = st.columns(3)
+            col1.caption(f"{source_name}")
+            col2.caption(f"Confidence: {row['confidence']}%")
+            col3.caption(f"[Read →]({row['link']})")
+            
+            if row['description']:
+                st.caption(f"_{row['description']}_")
+            
+            st.write("")
+
+    with tab3:
+        st.subheader("Trending Topics")
         
         keywords = extract_keywords(df['title'].tolist(), top_n=20)
         if keywords:
@@ -285,33 +310,7 @@ if st.sidebar.button("Analyze Now"):
                                color_continuous_scale='Viridis')
                 st.plotly_chart(fig, use_container_width=True)
 
-    with tab3:
-        st.write("### Articles")
-
-        # Filter by sentiment
-        sentiment_filter = st.multiselect("Filter by sentiment",
-                                         options=['positive', 'negative', 'neutral'],
-                                         default=['positive', 'negative', 'neutral'])
-
-        filtered = df[df['sentiment'].isin(sentiment_filter)].sort_values('confidence', ascending=False)
-
-        for idx, row in filtered.iterrows():
-            emoji = {'positive': '✅', 'negative': '❌', 'neutral': '⚪'}[row['sentiment']]
-            source_name = row['source'].replace('http://', '').replace('https://', '').split('/')[0]
-            
-            st.write(f"{emoji} **{row['title'][:100]}**")
-            
-            col1, col2, col3 = st.columns(3)
-            col1.caption(f"📰 {source_name}")
-            col2.caption(f"Confidence: {row['confidence']}%")
-            col3.caption(f"[Read →]({row['link']})")
-            
-            if row['description']:
-                st.caption(f"_{row['description']}_")
-            
-            st.write("")
-
-    with tab5:
+    with tab4:
         # Download
         csv = df.to_csv(index=False)
         st.download_button("Download CSV", csv, file_name="sentiment.csv", mime="text/csv")
