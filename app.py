@@ -126,7 +126,7 @@ st.markdown("*Real-time market sentiment analysis powered by FinBERT*")
 st.sidebar.header("Settings")
 
 # RSS feeds list
-RSS_FEEDS = [
+feeds = [
     'http://feeds.marketwatch.com/marketwatch/topstories/',
     'http://feeds.marketwatch.com/marketwatch/marketpulse/',
     'https://feeds.finance.yahoo.com/rss/2.0/headline',
